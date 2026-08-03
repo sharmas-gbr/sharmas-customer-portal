@@ -1,0 +1,20 @@
+FINAL PRODUCTION UPDATE
+
+Included changes:
+- Customer portal kept unchanged.
+- Admin detail panel shows separate Street/House number, Postal Code and City.
+- Registration date and time shown in customer details.
+- Copy buttons added for contact and address fields.
+- Documents can be opened or downloaded directly from customer details.
+- Hanware customer number and internal notes placeholders improved.
+- Status option "Kunde angelegt" added.
+- Existing button name "CSV exportieren" kept unchanged.
+- CSV output changed to a Hanware-friendly format:
+  Anrede, Name 1, Name 2, Strasse, PLZ, Ort, Land, Telefon 1,
+  Mobil, EMail, EU UStID, Notiz, Referenz.
+- Professional CSV filename: Sharmas_Kundenregistrierungen_YYYY-MM-DD.csv
+
+IMPORTANT
+- Copy your existing .env.local into this project folder before local use.
+- The Supabase columns street_address, postal_code and city must already exist.
+- No new Supabase project is required.

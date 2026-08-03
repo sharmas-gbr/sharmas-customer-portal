@@ -1,0 +1,12 @@
+SHARMAS CUSTOMER PORTAL - LIVE SUPABASE VERSION
+
+1. Copy your existing .env.local into this project folder.
+2. Open PowerShell in this folder.
+3. Run:
+   npm install
+   npm run dev
+4. Customer portal: http://localhost:3000
+5. Admin portal: http://localhost:3000/admin
+6. Admin login: use the Supabase Authentication user you created.
+
+Test with one NEW registration and a small JPG/PDF document.

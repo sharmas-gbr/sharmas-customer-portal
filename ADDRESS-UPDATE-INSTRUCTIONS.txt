@@ -1,0 +1,8 @@
+Before deploying this update, run this SQL once in Supabase SQL Editor:
+
+alter table public.registrations
+  add column if not exists street_address text,
+  add column if not exists postal_code text,
+  add column if not exists city text;
+
+Then deploy the updated project. New registrations will store Straße/Hausnummer, PLZ and Ort separately.

@@ -1,0 +1,9 @@
+FINAL CUSTOMER ENTRY UPDATE
+
+- The welcome/start page has been removed.
+- The portal now opens directly on customer type selection.
+- First screen wording:
+  Sharmas Kundenportal - Digitale Kundenregistrierung
+  Bitte waehlen Sie Ihren Kundentyp
+- Private/company forms, uploads, review, success page, admin portal,
+  Supabase integration and CSV export are unchanged.

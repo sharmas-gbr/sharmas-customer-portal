@@ -1,0 +1,20 @@
+SHARMAS CUSTOMER PORTAL - FINAL LOCAL VERSION
+
+1. Extract the ZIP.
+2. Open the INNER folder "sharmas-customer-portal-final" in VS Code.
+3. Open a new terminal in that folder.
+4. Run:
+
+npm install
+npm run dev
+
+Customer portal:
+http://localhost:3000
+
+Admin portal:
+http://localhost:3000/admin
+
+Important:
+- This version stores registrations and uploaded documents locally in the browser.
+- Old test entries that contain only a filename cannot restore the original document.
+- Test document opening/downloading with a NEW registration.
