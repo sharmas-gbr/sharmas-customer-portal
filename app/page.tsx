@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, Copy, FileCheck2, LockKeyhole, ShieldCheck, Sparkles, Upload, UserRound } from 'lucide-react';
 import Brand from '../components/Brand';
 import { supabase } from '../lib/supabase';
@@ -32,6 +32,16 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobileDetailStep, setMobileDetailStep] = useState(0);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 680px)');
+    const update = () => setIsMobile(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   const title = useMemo(() => {
     if (step === 1) return 'Bitte wählen Sie Ihren Kundentyp';
@@ -40,6 +50,78 @@ export default function Home() {
     if (step === 4) return 'Angaben prüfen';
     return 'Registrierung erfolgreich';
   }, [step, form.customerType]);
+
+  const mobileDetailQuestions = useMemo(() => {
+    if (form.customerType === 'company') {
+      return ['companyName', 'contactPerson', 'vatNumber', 'email', 'mobile', 'address'] as const;
+    }
+    return ['gender', 'fullName', 'email', 'mobile', 'address'] as const;
+  }, [form.customerType]);
+
+  const mobileDetailLabel = useMemo(() => {
+    const key = mobileDetailQuestions[mobileDetailStep];
+    const labels: Record<string, string> = {
+      gender: 'Anrede',
+      fullName: 'Vollständiger Name',
+      companyName: 'Firmenname',
+      contactPerson: 'Ansprechpartner/in',
+      vatNumber: 'USt-IdNr. (optional)',
+      email: 'E-Mail-Adresse',
+      mobile: 'Mobilnummer',
+      address: form.customerType === 'company' ? 'Geschäftsanschrift' : 'Anschrift'
+    };
+    return labels[key] || 'Angaben';
+  }, [mobileDetailQuestions, mobileDetailStep, form.customerType]);
+
+  const canContinueMobileDetail = () => {
+    const key = mobileDetailQuestions[mobileDetailStep];
+    if (key === 'vatNumber' || key === 'gender') return true;
+    if (key === 'address') return Boolean(form.streetAddress && form.postalCode && form.city);
+    if (key === 'gender') return Boolean(form.gender);
+    if (key === 'fullName') return Boolean(form.fullName);
+    if (key === 'companyName') return Boolean(form.companyName);
+    if (key === 'contactPerson') return Boolean(form.contactPerson);
+    if (key === 'email') return Boolean(form.email);
+    if (key === 'mobile') return Boolean(form.mobile);
+    return false;
+  };
+
+  const goBack = () => {
+    if (isMobile && step === 2 && mobileDetailStep > 0) {
+      setMobileDetailStep(mobileDetailStep - 1);
+      return;
+    }
+    if (isMobile && step === 3) {
+      setStep(2);
+      setMobileDetailStep(Math.max(0, mobileDetailQuestions.length - 1));
+      return;
+    }
+    setStep(step - 1);
+  };
+
+  const goNext = () => {
+    if (isMobile && step === 2) {
+      if (mobileDetailStep < mobileDetailQuestions.length - 1) {
+        setMobileDetailStep(mobileDetailStep + 1);
+      } else {
+        setStep(3);
+      }
+      return;
+    }
+    if (step === 4) submit();
+    else setStep(step + 1);
+  };
+
+  const mobileOverallProgress = useMemo(() => {
+    const detailCount = mobileDetailQuestions.length;
+    const total = 1 + detailCount + 2; // Kundentyp + Detailfragen + Dokumente + Prüfen
+    let current = 1;
+    if (step === 2) current = 2 + mobileDetailStep;
+    else if (step === 3) current = 1 + detailCount + 1;
+    else if (step === 4) current = total;
+    else if (step >= 5) current = total;
+    return { current, total, percent: Math.min(100, (current / total) * 100) };
+  }, [step, mobileDetailStep, mobileDetailQuestions.length]);
 
   const canContinue = () => {
     if (step === 1) return Boolean(form.customerType);
@@ -117,7 +199,14 @@ export default function Home() {
       </header>
 
       <section className="formPanel singleFormPanel">
-        {step > 1 && step < 5 && <>
+        {isMobile && step < 5 && <div className="mobileProgressWrap">
+          <div className="mobileProgressMeta">
+            <span>{step === 1 ? 'Kundentyp' : step === 2 ? `Frage ${mobileDetailStep + 1} von ${mobileDetailQuestions.length}` : step === 3 ? 'Dokumente' : 'Prüfen'}</span>
+            <strong>{Math.round(mobileOverallProgress.percent)}%</strong>
+          </div>
+          <div className="progress mobileProgress"><div className="progressFill" style={{ width: `${mobileOverallProgress.percent}%` }} /></div>
+        </div>}
+        {!isMobile && step > 1 && step < 5 && <>
           <div className="wizardSteps">
             {['Kundentyp', 'Angaben', 'Dokumente', 'Prüfen'].map((label, index) => {
               const position = index + 1;
@@ -126,11 +215,11 @@ export default function Home() {
               </div>;
             })}
           </div>
-          <div className="progress"><div className="progressFill" style={{ width: `${step === 0 ? 0 : (step / 4) * 100}%` }} /></div>
+          <div className="progress"><div className="progressFill" style={{ width: `${(step / 4) * 100}%` }} /></div>
         </>}
         {step !== 1 && <>
-          <div className="stepLabel">{step < 5 ? `Schritt ${step} von 4` : 'Abgeschlossen'}</div>
-          <h2>{title}</h2>
+          <div className="stepLabel">{isMobile && step === 2 ? `Ihre Angaben · ${mobileDetailStep + 1}/${mobileDetailQuestions.length}` : step < 5 ? `Schritt ${step} von 4` : 'Abgeschlossen'}</div>
+          <h2>{isMobile && step === 2 ? mobileDetailLabel : title}</h2>
         </>}
 
         {step === 1 && <div className="customerTypeLanding">
@@ -139,12 +228,12 @@ export default function Home() {
           <p className="landingIntro">Bitte wählen Sie die passende Registrierungsart.</p>
 
           <div className="landingChoiceGrid">
-            <button className="landingChoiceCard" onClick={() => { setForm({ ...form, customerType: 'private' }); setStep(2); }}>
+            <button className="landingChoiceCard" onClick={() => { setForm({ ...form, customerType: 'private' }); setMobileDetailStep(0); setStep(2); }}>
               <span className="landingIcon"><UserRound size={30} /></span>
               <span className="landingCardText"><strong>Privatkunde</strong><small>Für private Einkäufe</small></span>
               <span className="landingCardAction">Registrierung starten <ArrowRight size={18} /></span>
             </button>
-            <button className="landingChoiceCard" onClick={() => { setForm({ ...form, customerType: 'company' }); setStep(2); }}>
+            <button className="landingChoiceCard" onClick={() => { setForm({ ...form, customerType: 'company' }); setMobileDetailStep(0); setStep(2); }}>
               <span className="landingIcon"><Building2 size={30} /></span>
               <span className="landingCardText"><strong>Unternehmen</strong><small>Für Gewerbe, Gastronomie und Wiederverkäufer</small></span>
               <span className="landingCardAction">Registrierung starten <ArrowRight size={18} /></span>
@@ -158,7 +247,17 @@ export default function Home() {
           </div>
         </div>}
 
-        {step === 2 && <div className="fields">
+        {step === 2 && (isMobile ? <div className="mobileQuestionCard">
+          {mobileDetailQuestions[mobileDetailStep] === 'gender' && <label>Anrede<select autoFocus value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })}><option value="">Bitte wählen</option><option>Frau</option><option>Herr</option><option>Divers</option></select></label>}
+          {mobileDetailQuestions[mobileDetailStep] === 'fullName' && <label>Vollständiger Name<input autoFocus value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} placeholder="Vor- und Nachname" /></label>}
+          {mobileDetailQuestions[mobileDetailStep] === 'companyName' && <label>Firmenname<input autoFocus value={form.companyName} onChange={e => setForm({ ...form, companyName: e.target.value })} placeholder="Unternehmensname" /></label>}
+          {mobileDetailQuestions[mobileDetailStep] === 'contactPerson' && <label>Ansprechpartner/in<input autoFocus value={form.contactPerson} onChange={e => setForm({ ...form, contactPerson: e.target.value })} placeholder="Vor- und Nachname" /></label>}
+          {mobileDetailQuestions[mobileDetailStep] === 'vatNumber' && <label>USt-IdNr. <small>(optional)</small><input autoFocus value={form.vatNumber} onChange={e => setForm({ ...form, vatNumber: e.target.value })} placeholder="DE123456789" /></label>}
+          {mobileDetailQuestions[mobileDetailStep] === 'email' && <label>E-Mail-Adresse<input autoFocus type="email" inputMode="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="name@firma.de" /></label>}
+          {mobileDetailQuestions[mobileDetailStep] === 'mobile' && <label>Mobilnummer<input autoFocus type="tel" inputMode="tel" value={form.mobile} onChange={e => setForm({ ...form, mobile: e.target.value })} placeholder="+49 ..." /></label>}
+          {mobileDetailQuestions[mobileDetailStep] === 'address' && <label>{form.customerType === 'company' ? 'Geschäftsanschrift' : 'Anschrift'}<span className="mobileAddressFields"><input autoFocus value={form.streetAddress} onChange={e => setForm({ ...form, streetAddress: e.target.value })} placeholder="Straße und Hausnummer" /><span className="mobileAddressRow"><input inputMode="numeric" value={form.postalCode} onChange={e => setForm({ ...form, postalCode: e.target.value })} placeholder="PLZ" /><input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} placeholder="Ort" /></span></span></label>}
+          <p className="mobileQuestionHint">Nur diese Angabe ist jetzt erforderlich. Danach geht es direkt zur nächsten.</p>
+        </div> : <div className="fields">
           {form.customerType === 'private' ? <>
             <label>Anrede<select value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })}><option value="">Bitte wählen</option><option>Frau</option><option>Herr</option><option>Divers</option></select></label>
             <label>Vollständiger Name<input value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} placeholder="Vor- und Nachname" /></label>
@@ -170,7 +269,7 @@ export default function Home() {
           <label>E-Mail-Adresse<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="name@firma.de" /></label>
           <label>Mobilnummer<input value={form.mobile} onChange={e => setForm({ ...form, mobile: e.target.value })} placeholder="+49 ..." /></label>
           <label className="full">{form.customerType === 'company' ? 'Geschäftsanschrift' : 'Anschrift'}<span className="addressGrid"><input value={form.streetAddress} onChange={e => setForm({ ...form, streetAddress: e.target.value })} placeholder="Straße und Hausnummer" /><input value={form.postalCode} onChange={e => setForm({ ...form, postalCode: e.target.value })} placeholder="PLZ" /><input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} placeholder="Ort" /></span></label>
-        </div>}
+        </div>)}
 
         {step === 3 && <div className="uploads">
           <UploadBox label="Personalausweis / Identitätsnachweis" file={form.identityFile} onChange={file => setForm({ ...form, identityFile: file })} />
@@ -207,8 +306,8 @@ export default function Home() {
 
         {submitError && <div className="documentNotice" style={{color:'#8b1e2d'}}>{submitError}</div>}
         {step > 1 && step < 5 && <div className="actions">
-          <button className="ghostButton" onClick={() => setStep(step - 1)}><ArrowLeft size={18} /> Zurück</button>
-          <button className="primaryButton" disabled={!canContinue() || submitting} onClick={() => step === 4 ? submit() : setStep(step + 1)}>{submitting ? 'Wird gespeichert …' : step === 4 ? 'Verbindlich absenden' : 'Weiter'} <ArrowRight size={18} /></button>
+          <button className="ghostButton" onClick={goBack}><ArrowLeft size={18} /> Zurück</button>
+          <button className="primaryButton" disabled={(isMobile && step === 2 ? !canContinueMobileDetail() : !canContinue()) || submitting} onClick={goNext}>{submitting ? 'Wird gespeichert …' : step === 4 ? 'Verbindlich absenden' : 'Weiter'} <ArrowRight size={18} /></button>
         </div>}
         <div className="footerLinks"><span>© Gastronomiebedarf Sharmas GbR</span><span>•</span><a href="https://sharmas.de/pages/datenschutz">Datenschutz</a><span>•</span><a href="https://sharmas.de/pages/impressum">Impressum</a></div>
       </section>
