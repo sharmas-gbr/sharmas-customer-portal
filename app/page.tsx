@@ -75,7 +75,7 @@ export default function Home() {
 
   const canContinueMobileDetail = () => {
     const key = mobileDetailQuestions[mobileDetailStep];
-    if (key === 'vatNumber' || key === 'gender') return true;
+    if (key === 'vatNumber') return true;
     if (key === 'address') return Boolean(form.streetAddress && form.postalCode && form.city);
     if (key === 'gender') return Boolean(form.gender);
     if (key === 'fullName') return Boolean(form.fullName);
